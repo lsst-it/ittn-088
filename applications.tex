@@ -1,0 +1,45 @@
+\section{Applications and Considerations}
+\label{sec:applications}
+
+\subsection{Applications}
+
+\begin{itemize}
+  \item \textbf{Off-site copy:} data written at a remote site gets a second copy in La Serena.
+  \item \textbf{Central storage:} several sources can feed chango, each in its own realm.
+  \item \textbf{Local reads:} users near chango read the same buckets with the same keys.
+  \item \textbf{Disaster recovery:} if a source cluster is lost, chango still has everything that was already replicated and can be promoted to master. This does not cover data deleted or overwritten by mistake (see \hyperref[sec:notprotected]{What replication does not protect against}).
+\end{itemize}
+
+\Needspace{18\baselineskip}
+\subsection{Things to take into consideration}
+
+\begin{itemize}
+  \item \textbf{Full copy everywhere:} every zone holds all the data, so the smallest zone limits the realm. Adding a zone adds another copy, not more space: the realm can only hold as much replicated data as its smallest zone can store. For example, if the source zone has room for 1Ti and chango's zone for 500Gi, only 500Gi can be fully replicated. Past that point the source still accepts writes, but the new objects no longer reach chango. Size both zones for the full dataset, and set the \texttt{maxSize} quota of their data pools to match.
+  \item \textbf{Deletes replicate:} deleting on the source deletes on chango, so this is a mirror, not a backup. This is how multisite works by default. It can be avoided with extra configuration, such as an archive zone on chango, which is not set up today (see \hyperref[sec:notprotected]{What replication does not protect against}).
+  \item \textbf{Quotas stop writes:} a full source rejects writes, and a full chango stalls sync.
+  \item \textbf{Raw capacity:} chango keeps three copies of each object, one per host, so 900Ti of data uses 2700Ti of disk. This can be tuned with erasure coding. Chango has three storage hosts, so the profile that fits is 2+1 (two data chunks and one coding chunk), as used on kueyen, which would need about 1350Ti for the same data. The trade-off is safety: 2+1 survives the loss of one host, while 3x replication survives the loss of two. Wider profiles such as 4+2 need at least six hosts. An existing pool cannot be converted, so choose the layout before loading data.
+  \item \textbf{Bucket limits:} set \texttt{bucketMaxSize} on every ObjectBucketClaim so no bucket fills the pool.
+  \item \textbf{Cost per source:} each source adds its own RGW pods and pools on chango.
+  \item \textbf{Sync lag:} large objects and outage backlogs take time, so check \texttt{sync status} before relying on chango.
+\end{itemize}
+
+\subsection{What replication does not protect against}
+\label{sec:notprotected}
+
+Replication protects against losing a cluster, not against bad changes to the data.
+
+\begin{itemize}
+  \item \textbf{The source is lost} (hardware failure, site outage): nothing is deleted on chango. It keeps all the data replicated so far, and only writes that had not synced yet are lost.
+  \item \textbf{Data is deleted or overwritten on the source} (human error, a faulty script, stolen keys): chango applies the same change, and both copies are affected.
+\end{itemize}
+
+The current configuration does not protect against the second case. These options would, and each should be tested on the proof of concept before it is adopted:
+
+\begin{itemize}
+  \item \textbf{Bucket versioning:} keeps previous versions, so ordinary deletes and overwrites can be undone.
+  \item \textbf{Object Lock:} prevents locked versions from being deleted until their retention period ends.
+  \item \textbf{Archive zone:} chango keeps old versions even when they are deleted on the source, at the cost of more space.
+  \item \textbf{Separate backup:} an independent copy outside multisite.
+\end{itemize}
+
+Until one of these is in place, data that cannot be recreated should also have a copy outside the realm.
