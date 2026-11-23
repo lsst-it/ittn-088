@@ -2,6 +2,13 @@
 \input{meta}
 
 % Package imports go here.
+\usepackage{etoolbox}
+\usepackage{needspace}
+% Keep each code block on a single page, together with the text that introduces it
+\clubpenalty=10000
+\widowpenalty=10000
+\BeforeBeginEnvironment{verbatim}{\par\nopagebreak\noindent\begin{minipage}{\linewidth}}
+\AfterEndEnvironment{verbatim}{\end{minipage}\par\smallskip}
 
 % Local commands go here.
 
@@ -9,12 +16,12 @@
 %\input{aglossary.tex}
 %\makeglossaries
 
-\title{Ceph Replication}
+\title{Rook-Ceph Multisite Replication to the Chango Cluster}
 
 % This can write metadata into the PDF.
 % Update keywords and author information as necessary.
 \hypersetup{
-    pdftitle={Ceph Replication},
+    pdftitle={Rook-Ceph Multisite Replication to the Chango Cluster},
     pdfauthor={BadenErb},
     pdfkeywords={}
 }
@@ -22,7 +29,9 @@
 % Optional subtitle
 % \setDocSubtitle{A subtitle}
 
-\input{authors}
+\author{%
+Baden Erb
+}
 
 \setDocRef{ITTN-088}
 \setDocUpstreamLocation{\url{https://github.com/lsst-it/ittn-088}}
@@ -33,7 +42,7 @@
 % \setDocCurator{The Curator of this Document}
 
 \setDocAbstract{%
-Description of Ceph Replication for backups
+ This ITTN documents how data is replicated into \texttt{chango} object stores, one per source (\texttt{elkan-kueyen} for the proof of concept), using Ceph RGW multisite. Chango is the long-term storage location and acts as a read-only replica, while data is written at one or more source clusters or storage locations. The \texttt{kueyen} cluster is used throughout as a proof-of-concept source.
 }
 
 % Change history defined here.
@@ -41,7 +50,7 @@ Description of Ceph Replication for backups
 % Fields: VERSION, DATE, DESCRIPTION, OWNER NAME.
 % See LPM-51 for version number policy.
 \setDocChangeRecord{%
-  \addtohist{1}{YYYY-MM-DD}{Unreleased.}{Erb}
+  \addtohist{1}{2026-11-23}{Unreleased.}{Erb}
 }
 
 
@@ -54,6 +63,13 @@ Description of Ceph Replication for backups
 
 % ADD CONTENT HERE
 % You can also use the \input command to include several content files.
+\include{intro}
+
+\include{figure}
+
+\include{working}
+
+\include{conclusion}
 
 \appendix
 
@@ -66,7 +82,10 @@ Additional Rubin Observatory funding comes from private donations, grants to uni
 % https://lsst-texmf.lsst.io/lsstdoc.html#bibliographies
 \section{References} \label{sec:bib}
 \renewcommand{\refname}{} % Suppress default Bibliography section
+\nocite{rook-multisite,rook-realm-crd,rook-zone-crd,rook-obc,ceph-multisite,k8s-cookbook,k8s-cookbook-rook-ceph-conf,ittn-088-repo}
 \bibliography{local,lsst,lsst-dm,refs_ads,refs,books}
+
+\input{glossary}
 
 % Make sure lsst-texmf/bin/generateAcronyms.py is in your path
 \section{Acronyms} \label{sec:acronyms}

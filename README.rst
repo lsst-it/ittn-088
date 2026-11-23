@@ -3,14 +3,14 @@
 .. image:: https://github.com/lsst-it/ittn-088/workflows/CI/badge.svg
    :target: https://github.com/lsst-it/ittn-088/actions/
 
-################
-Ceph Replication
-################
+#####################################################
+Rook-Ceph Multisite Replication to the Chango Cluster
+#####################################################
 
 ITTN-088
 ========
 
-Description of Ceph Replication for backups
+How Rubin Observatory replicates object data from source clusters into the chango Ceph object store with Rook-Ceph multisite.
 
 Links
 =====
