@@ -1,0 +1,20 @@
+\section{Glossary} \label{sec:glossary}
+
+\begin{description}
+  \item[Bucket] A container for objects in the object store, similar to a top-level folder.
+  \item[CephObjectStore] The Rook resource that deploys the RGW servers and pools for one object store, such as \texttt{elkan-kueyen}.
+  \item[Metadata] Information about users and buckets, as opposed to the object data itself. It is replicated before the data.
+  \item[Metadata pool] The set of pools where a zone keeps everything except the object data: bucket indexes, users, sync logs and control objects (the \texttt{<zone>.rgw.control}, \texttt{.meta}, \texttt{.log}, \texttt{.otp}, \texttt{.buckets.index} and \texttt{.buckets.non-ec} pools). It is set with \texttt{metadataPool} in the \texttt{CephObjectZone}, alongside \texttt{dataPool} for the objects themselves. It holds little data but is read on every request, so it is kept replicated rather than erasure-coded. On kueyen it is 3x replicated with a 10Gi quota.
+  \item[Multisite] The Ceph RGW feature that replicates object data and metadata between zones, usually in different clusters.
+  \item[Object] A single file stored in a bucket, together with its metadata.
+  \item[ObjectBucketClaim (OBC)] A Kubernetes resource that asks Rook to create a bucket and stores its credentials in a Secret and a ConfigMap.
+  \item[Period] A versioned snapshot of the realm's configuration, including its zone groups, zones, endpoints and which zone is the metadata master. Changes take effect when a new period is committed.
+  \item[Pool] A Ceph storage pool that holds the data or metadata of an object store, with its own replication or erasure-coding rules.
+  \item[Read-only zone] A zone that refuses client writes and only receives data through replication. In this note it is chango's \texttt{elkan-kueyen-chango} zone.
+  \item[Realm] The top-level container for a multisite setup. It holds one or more zone groups and has a single global namespace for users and buckets. Each source gets its own realm, and in this note the realm is \texttt{elkan-kueyen}.
+  \item[Realm system keys] The access key and secret key of the realm's system user, shared by every zone and used to sign replication requests between zones.
+  \item[RGW (RADOS Gateway)] The Ceph service that provides the S3-compatible API in front of Ceph storage. Each zone runs its own RGW servers.
+  \item[Sync log] The per-zone record of metadata, data and bucket index changes. Other zones read it to find out what to replicate.
+  \item[Zone] One copy of the data, in one Ceph cluster, with its own set of pools. The zone's \texttt{metadataPool} and \texttt{dataPool} settings define those pools, and Rook names them \texttt{<zone>.rgw.*}. In this note, kueyen's zone is \texttt{elkan-kueyen} and chango's zone is \texttt{elkan-kueyen-chango}.
+  \item[Zone group] A set of zones that share bucket names and replicate data between them. In a multi-site setup, a zone group might hold a zone at the summit and a zone at La Serena, and objects written in one appear in the other. One zone in the group is the master for metadata, which in this note is the \texttt{elkan-kueyen} zone on kueyen. In this note the zone group is also called \texttt{elkan-kueyen}.
+\end{description}

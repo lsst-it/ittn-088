@@ -1,0 +1,25 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+Ceph RGW multisite, deployed by Fleet from k8s-cookbook, copies object data from any source cluster into chango automatically. Each source gets its own realm, with a writable master zone on the source and a read-only replica zone on chango (\texttt{elkan-kueyen} and \texttt{elkan-kueyen-chango} for kueyen). Chango pulls the realm configuration from the source's HTTPS endpoint, authenticates with the realm system keys from 1Password, and then replicates the bucket and user metadata followed by the object data. Clients only write to the source, so new objects, changes and deletes appear on chango without anyone copying them by hand. The kueyen proof of concept confirmed this: an object written to the \texttt{ittn-088} bucket on kueyen became readable on chango, while a write to chango was refused.
+
+\subsection{Applications}
+
+\begin{itemize}
+  \item \textbf{Off-site copy:} data written at a remote site gets a second copy in La Serena.
+  \item \textbf{Central storage:} several sources can feed chango, each in its own realm.
+  \item \textbf{Local reads:} users near chango read the same buckets with the same keys.
+  \item \textbf{Disaster recovery:} if a source is lost, chango can be promoted to master.
+\end{itemize}
+
+\subsection{Warnings on size}
+
+\begin{itemize}
+  \item \textbf{Full copy everywhere:} every zone holds all the data, so the smallest zone limits the realm.
+  \item \textbf{Deletes replicate:} deleting on the source deletes on chango, so this is a mirror, not a backup.
+  \item \textbf{Quotas stop writes:} a full source rejects writes, and a full chango stalls sync.
+  \item \textbf{Raw capacity:} chango's 3x replication means 900Ti of data uses about 2.7PB of disk.
+  \item \textbf{Bucket limits:} set \texttt{bucketMaxSize} on every ObjectBucketClaim so no bucket fills the pool.
+  \item \textbf{Cost per source:} each source adds its own RGW pods and pools on chango.
+  \item \textbf{Sync lag:} large objects and outage backlogs take time, so check \texttt{sync status} before relying on chango.
+\end{itemize}

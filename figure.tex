@@ -1,0 +1,8 @@
+\section{How the Replication Works}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth,height=0.5\textheight,keepaspectratio]{Images/figure1.png}
+  \caption{Replication flow from Elkan-Kueyen into Chango.}
+\end{figure}
+
+Figure 1 shows the replication flow. Ceph terms such as realm, zonegroup and zone are defined in the \hyperref[sec:glossary]{Glossary}. Clients and data producers write objects to the S3 endpoint of the source, which holds the master zone of its own realm (\texttt{elkan-kueyen} for kueyen). The source records each change in its RGW sync logs. The source's zonegroup, also \texttt{elkan-kueyen} for kueyen, ties the source zone and chango's read-only replica zone (\texttt{elkan-kueyen-chango}) together, and replication happens between the zones in that zonegroup: chango pulls from the source endpoint over HTTPS, using the shared realm system keys, and copies the realm configuration (period), the bucket and user metadata, and then the object data. Once replicated, the data stays on chango, which is the long-term storage location. The source only needs to hold data until it has been replicated. In the proof of concept, kueyen fills the source role, but any cluster or storage location configured as the master zone of its own realm can do the same.
