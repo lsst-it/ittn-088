@@ -1,0 +1,49 @@
+\section{How the Replication Works}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\sffamily,
+    >={Latex[length=2.5mm]},
+    flow/.style={->, thick, draw=black!80},
+    cluster/.style={draw=olive, fill=yellow!12, thick},
+    zone/.style={draw=violet!70, fill=blue!8, thick, align=center, minimum width=3.6cm, minimum height=1.9cm},
+    realm/.style={draw=teal!80!black, very thick, dashed, rounded corners=6pt},
+    zonegroup/.style={draw=orange!85!black, very thick, dotted, rounded corners=4pt},
+    note/.style={align=center, font=\sffamily\small}
+  ]
+    % Clusters
+    \draw[cluster] (0,-6.2) rectangle (6,5);
+    \draw[cluster] (10.8,-6.2) rectangle (19,5);
+    \node at (3,4.6) {Source cluster (e.g. kueyen)};
+    \node at (14.9,4.6) {chango};
+    % Realm: spans both clusters and contains both zone groups
+    \draw[realm] (0.25,-5.9) rectangle (18.75,4.2);
+    \node[note, text=teal!60!black] at (8.4,3.5) {\textbf{Realm}\\\texttt{elkan-realm-kueyen}};
+    % Replicated zone group: one zone on each cluster
+    \draw[zonegroup] (0.5,-1.6) rectangle (18.5,2.6);
+    \node[note, text=orange!60!black] at (8.4,1.95) {\textbf{Zone group (replicated)}\\\texttt{elkan-zonegroup-kueyen}};
+    % Local zone group: a single zone, so nothing is replicated
+    \draw[zonegroup] (0.5,-5.6) rectangle (5.5,-2);
+    \node[note, text=orange!60!black] at (3,-2.6) {\textbf{Zone group (local)}\\{\footnotesize\texttt{elkan-zonegroup-kueyen-local}}};
+    % Zones and storage
+    \node[zone, minimum width=4.5cm] (src) at (3,0) {RGW\\master zone\\{\small\texttt{elkan-zone-kueyen}}};
+    \node[zone, minimum width=4.5cm] (dst) at (13.4,0) {RGW\\read-only replica zone\\{\small\texttt{elkan-zone-kueyen-chango}}};
+    \node[zone, minimum width=4.5cm] (loc) at (3,-4.3) {RGW\\only zone, no replica\\{\small\texttt{elkan-zone-kueyen-local}}};
+    \node[draw=violet!70, fill=blue!8, thick, cylinder, shape border rotate=90, aspect=0.25,
+          align=center, minimum width=1.9cm, minimum height=2.1cm] (obj) at (17.4,0) {Replicated\\objects};
+    \node[draw=violet!70, fill=blue!8, thick, rounded rectangle, inner sep=7pt] (user) at (-2.6,0) {User};
+    \node[note] at (8.4,-4.3) {Not replicated:\\objects stay on kueyen};
+    % Flow
+    \draw[flow] (user) -- node[note, above, pos=0.4] {writes} (src);
+    \draw[flow] (user) |- node[note, above, pos=0.7] {writes} (loc);
+    \draw[flow] ([yshift=-4mm]dst.west) -- node[note, below] {1. checks for changes\\(HTTPS)} ([yshift=-4mm]src.east);
+    \draw[flow] ([yshift=4mm]src.east) -- node[note, above] {2. new objects downloaded} ([yshift=4mm]dst.west);
+    \draw[flow] (dst) -- (obj);
+  \end{tikzpicture}}
+  \caption{Replication flow from Elkan-Kueyen into Chango. The dashed box is the realm, and the dotted boxes are its two zone groups. The replicated zone group spans both clusters, while the local one exists only on kueyen.}
+\end{figure}
+
+Figure 1 shows the replication flow. The dashed box is the realm, which spans both clusters, and the dotted boxes inside it are its zone groups. The replicated zone group contains the source's zone and chango's replica zone. Ceph terms such as realm, zonegroup and zone are defined in the \hyperref[sec:glossary]{Glossary}. Clients and data producers write objects to the S3 endpoint of the source, which holds the master zone of its own realm (\texttt{elkan-realm-kueyen} for kueyen). The source records each change in its RGW sync logs. The source's zonegroup, \texttt{elkan-zonegroup-kueyen} for kueyen, ties the source zone and chango's read-only replica zone (\texttt{elkan-zone-kueyen-chango}) together, and replication happens between the zones in that zonegroup: chango pulls from the source endpoint over HTTPS, using the shared realm system keys, and copies the realm configuration (period), the bucket and user metadata, and then the object data. Chango is the long-term storage location, but it mirrors the source: replicated data stays on chango only as long as it also exists on the source. The source must therefore keep its copy, because deleting an object there also deletes it on chango (see \hyperref[sec:notprotected]{What replication does not protect against}). In the proof of concept, kueyen fills the source role, but any cluster or storage location configured as the master zone of its own realm can do the same.
+
+\paragraph{More than one zone group in a realm.}\label{sec:morezonegroups} A realm can hold more than one zone group, and objects are only replicated between zones of the same zone group. To illustrate this, \texttt{elkan-realm-kueyen} has a second zone group, \texttt{elkan-zonegroup-kueyen-local}, shown at the bottom of Figure 1. Its only zone, \texttt{elkan-zone-kueyen-local}, is on kueyen, so its objects have no other zone to replicate to and stay there. Users, access keys and bucket names are still shared across the whole realm: chango receives the metadata of the local zone group's buckets, but not their objects, and a bucket name can be used only once in the realm. One zone group is the master for the realm's metadata, which here is \texttt{elkan-zonegroup-kueyen}. On kueyen, the StorageClass of a bucket decides which zone group it belongs to: buckets created with \texttt{elkan-kueyen} are replicated to chango, and buckets created with \texttt{elkan-kueyen-local} are not.
